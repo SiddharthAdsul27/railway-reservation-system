@@ -1,0 +1,11 @@
+package com.bandwagon.railway_reservation_system.repository;
+
+import com.bandwagon.railway_reservation_system.entity.Coach;
+import com.bandwagon.railway_reservation_system.entity.Seat;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+
+public interface SeatRepository extends JpaRepository<Seat, Long> {
+    List<Seat> findByCoachId(Long coachId);
+}
