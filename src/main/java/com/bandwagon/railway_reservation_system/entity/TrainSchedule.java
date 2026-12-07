@@ -1,5 +1,6 @@
 package com.bandwagon.railway_reservation_system.entity;
 
+import com.bandwagon.railway_reservation_system.enums.ScheduleStatus;
 import jakarta.persistence.*;
 
 import java.time.LocalDate;
@@ -19,8 +20,9 @@ public class TrainSchedule {
     @Column(nullable = false)
     private LocalDate journeyDate;
 
-    @Column(nullable = false,length = 20)
-    private String status;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ScheduleStatus status = ScheduleStatus.SCHEDULED;
 
     public TrainSchedule() {
     }
@@ -41,11 +43,11 @@ public class TrainSchedule {
         this.journeyDate = journeyDate;
     }
 
-    public String getStatus() {
+    public ScheduleStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(ScheduleStatus status) {
         this.status = status;
     }
 

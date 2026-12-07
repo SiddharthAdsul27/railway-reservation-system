@@ -1,5 +1,6 @@
 package com.bandwagon.railway_reservation_system.entity;
 
+import com.bandwagon.railway_reservation_system.enums.Role;
 import jakarta.persistence.*;
 
 @Entity
@@ -22,8 +23,9 @@ public class User {
     @Column(nullable = false, length = 100)
     private String fullName;
 
+    @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private String role;
+    private Role role= Role.PASSENGER;
 
     public User() {
 
@@ -61,11 +63,11 @@ public class User {
         this.passwordHash = passwordHash;
     }
 
-    public String getRole() {
+    public Role getRole() {
         return role;
     }
 
-    public void setRole(String role) {
+    public void setRole(Role role) {
         this.role = role;
     }
 

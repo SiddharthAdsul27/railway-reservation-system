@@ -29,7 +29,7 @@ public class AuthService {
             throw new RuntimeException("Email Already Registered.");
         }
         if(userRepository.existsByUsername(request.username())){
-            throw new RuntimeException("Username Already Talen.");
+            throw new RuntimeException("Username Already Taken.");
         }
 
         User user =new User();
@@ -37,7 +37,6 @@ public class AuthService {
         user.setUsername(request.username());
         user.setFullName(request.fullName());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
-        user.setRole("USER");
 
         User savedUser=userRepository.save(user);
         String token= jwtService.generateToken(savedUser);
