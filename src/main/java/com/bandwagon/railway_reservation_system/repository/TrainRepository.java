@@ -21,7 +21,7 @@ public interface TrainRepository extends JpaRepository<Train, Long> {
                   AND toStop.station.code = :toCode
                   AND fromStop.stopOrder < toStop.stopOrder
                   AND ts.journeyDate = :journeyDate
-                  AND ts.status = 'SCHEDULED'
+                  AND ts.status IN ('SCHEDULED', 'DELAYED')
             """)
     List<Train> searchTrains(
             @Param("fromCode") String fromCode,

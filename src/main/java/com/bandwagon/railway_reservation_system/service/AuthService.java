@@ -4,12 +4,14 @@ import com.bandwagon.railway_reservation_system.dto.AuthResponse;
 import com.bandwagon.railway_reservation_system.dto.LoginRequest;
 import com.bandwagon.railway_reservation_system.dto.RegisterRequest;
 import com.bandwagon.railway_reservation_system.entity.User;
+import com.bandwagon.railway_reservation_system.exception.DuplicateResourceException;
 import com.bandwagon.railway_reservation_system.repository.UserRepository;
 import com.bandwagon.railway_reservation_system.security.JwtService;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
+import java.util.Locale;
 
 @Service
 public class AuthService {
@@ -24,33 +26,36 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public AuthResponse register(RegisterRequest request){
-        if(userRepository.existsByEmail(request.email())){
-            throw new RuntimeException("Email Already Registered.");
+    public AuthResponse register(RegisterRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmail(normalizedEmail)) {
+            throw new DuplicateResourceException("Email already registered");
         }
-        if(userRepository.existsByUsername(request.username())){
-            throw new RuntimeException("Username Already Taken.");
+        if (userRepository.existsByUsername(request.username())) {
+            throw new DuplicateResourceException("Username already taken");
         }
 
-        User user =new User();
-        user.setEmail(request.email());
+        User user = new User();
+        user.setEmail(normalizedEmail);
         user.setUsername(request.username());
         user.setFullName(request.fullName());
         user.setPasswordHash(passwordEncoder.encode(request.password()));
 
-        User savedUser=userRepository.save(user);
-        String token= jwtService.generateToken(savedUser);
+        User savedUser = userRepository.save(user);
+        String token = jwtService.generateToken(savedUser);
 
-        return new AuthResponse(token,savedUser.getEmail(), savedUser.getFullName(), savedUser.getRole());
-
+        return new AuthResponse(token, savedUser.getEmail(), savedUser.getFullName(), savedUser.getRole());
     }
-    public AuthResponse login(LoginRequest request){
-        User user=userRepository.findByEmail(request.email()).orElseThrow(() -> new RuntimeException("Invalid Email or Password"));
 
-        if(!passwordEncoder.matches(request.password(), user.getPasswordHash())){
-            throw new RuntimeException("Invalid Email or Password");
+    public AuthResponse login(LoginRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmail(normalizedEmail)
+                .orElseThrow(() -> new BadCredentialsException("Invalid email or password"));
+
+        if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
+            throw new BadCredentialsException("Invalid email or password");
         }
-        String token= jwtService.generateToken(user);
-        return new AuthResponse(token,user.getEmail(), user.getFullName(), user.getRole());
+        String token = jwtService.generateToken(user);
+        return new AuthResponse(token, user.getEmail(), user.getFullName(), user.getRole());
     }
 }
