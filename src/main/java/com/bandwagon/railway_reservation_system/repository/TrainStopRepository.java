@@ -8,4 +8,6 @@ import java.util.List;
 public interface TrainStopRepository extends JpaRepository<TrainStop, Long> {
 
     List<TrainStop> findByTrainIdOrderByStopOrderAsc(Long trainId);
+
+
 }

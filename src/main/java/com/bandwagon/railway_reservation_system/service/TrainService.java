@@ -3,6 +3,7 @@ package com.bandwagon.railway_reservation_system.service;
 import com.bandwagon.railway_reservation_system.entity.Train;
 import com.bandwagon.railway_reservation_system.entity.TrainSchedule;
 import com.bandwagon.railway_reservation_system.entity.TrainStop;
+import com.bandwagon.railway_reservation_system.exception.ResourceNotFoundException;
 import com.bandwagon.railway_reservation_system.repository.TrainRepository;
 import com.bandwagon.railway_reservation_system.repository.TrainScheduleRepository;
 import com.bandwagon.railway_reservation_system.repository.TrainStopRepository;
@@ -32,7 +33,7 @@ public class TrainService {
     public Train getTrainByNumber(String number) {
         Optional<Train> optionalTrain = trainRepository.findByNumber(number);
         if (optionalTrain.isEmpty()) {
-            throw new RuntimeException("Train Not Found: " + number);
+            throw new ResourceNotFoundException("Train Not Found: " + number);
         }
         return optionalTrain.get();
     }
@@ -47,7 +48,7 @@ public class TrainService {
                 .findByTrainIdAndJourneyDate(getTrainByNumber(number)
                         .getId(), journeyDate);
         if (optionalTrainSchedule.isEmpty()) {
-            throw new RuntimeException("Train Not Found on: " + journeyDate);
+            throw new ResourceNotFoundException("Train Not Found: " + journeyDate);
         }
         return optionalTrainSchedule.get();
     }
