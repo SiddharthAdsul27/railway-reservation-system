@@ -11,9 +11,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import java.time.Clock;
+import java.time.ZoneId;
+
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
+    @Bean
+    public Clock clock() {
+        return Clock.system(ZoneId.of("Asia/Kolkata"));
+    }
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
@@ -29,7 +36,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/api/trains/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/bookings/my").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/api/bookings/*").permitAll()
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

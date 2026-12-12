@@ -12,7 +12,17 @@ import java.util.Optional;
 
 public interface TrainScheduleRepository extends JpaRepository<TrainSchedule, Long> {
     Optional<TrainSchedule> findByTrainIdAndJourneyDate(Long trainId, LocalDate journeyDate);
+
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("SELECT ts FROM TrainSchedule ts WHERE ts.id = :id")
-    Optional<TrainSchedule> findTrainByIdWithLock(@Param("id") Long id);
+    @Query("""
+        SELECT ts
+        FROM TrainSchedule ts
+        WHERE ts.train.number = :trainNumber
+          AND ts.journeyDate = :journeyDate
+        """)
+    Optional<TrainSchedule> findByTrainNumberAndJourneyDateWithLock(
+            @Param("trainNumber") String trainNumber,
+            @Param("journeyDate") LocalDate journeyDate
+    );
 }

@@ -28,8 +28,9 @@ public class BookingController {
     }
 
     @GetMapping("/{pnr}")
-    public BookingResponse getBookingByPnr(@PathVariable String pnr){
-        return bookingService.getBookingByPnr(pnr);
+    public BookingResponse getBookingByPnr(@PathVariable String pnr,
+                                           @AuthenticationPrincipal User user){
+        return bookingService.getBookingByPnr(pnr, user.getId());
     }
 
     @PatchMapping("/{pnr}/cancel")

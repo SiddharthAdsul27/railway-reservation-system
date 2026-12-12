@@ -15,7 +15,11 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
@@ -29,20 +33,25 @@ public class BookingService {
     private final PassengerRepository passengerRepository;
     private final SeatRepository seatRepository;
     private final BookingRepository bookingRepository;
+    private final Clock clock;
 
-    public BookingService(TrainScheduleRepository trainScheduleRepository, TrainStopRepository trainStopRepository, UserRepository userRepository, PassengerRepository passengerRepository, SeatRepository seatRepository, BookingRepository bookingRepository) {
+    public BookingService(TrainScheduleRepository trainScheduleRepository, TrainStopRepository trainStopRepository, UserRepository userRepository, PassengerRepository passengerRepository, SeatRepository seatRepository, BookingRepository bookingRepository,Clock clock) {
         this.trainScheduleRepository = trainScheduleRepository;
         this.trainStopRepository = trainStopRepository;
         this.userRepository = userRepository;
         this.passengerRepository = passengerRepository;
         this.seatRepository = seatRepository;
         this.bookingRepository = bookingRepository;
+        this.clock = clock;
     }
 
     @Transactional
     public BookingResponse createBooking(BookingRequest request,Long userId){
-        TrainSchedule trainSchedule=trainScheduleRepository.findTrainByIdWithLock(request.trainScheduleId())
-                .orElseThrow(()->new ResourceNotFoundException("Train schedule not found"));
+
+        TrainSchedule trainSchedule=trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock(
+                request.trainNumber(), request.journeyDate()
+            ).orElseThrow(()->new ResourceNotFoundException("Train schedule not found"));
+
         if(trainSchedule.getStatus()== ScheduleStatus.CANCELLED){
             throw new IllegalStateException("Cannot book tickets for a cancelled train schedule");
         }
@@ -50,23 +59,31 @@ public class BookingService {
         User user=userRepository.findById(userId)
                 .orElseThrow(()->new ResourceNotFoundException("User Not Found"));
 
-        if (trainSchedule.getJourneyDate().isBefore(LocalDate.now())){
-            throw new IllegalStateException("Cannot book tickets for past dates");
-        }
         Long trainId=trainSchedule.getTrain().getId();
         List<TrainStop> stops=trainStopRepository.findByTrainIdOrderByStopOrderAsc(trainId);
 
         TrainStop fromStop=stops.stream()
-                .filter(stop -> stop.getStation().getId().equals(request.fromStationId()))
+                .filter(stop -> stop.getStation().getCode().equalsIgnoreCase(request.fromStationCode()))
                 .findFirst()
                 .orElseThrow(() -> new InvalidRouteException("Origin station is not on this train's route"));
+
+
         TrainStop toStop = stops.stream()
-                .filter(stop -> stop.getStation().getId().equals(request.toStationId()))
+                .filter(stop -> stop.getStation().getCode().equalsIgnoreCase(request.toStationCode()))
                 .findFirst()
                 .orElseThrow(() -> new InvalidRouteException("Destination station is not on this train's route"));
 
         if (fromStop.getStopOrder() >= toStop.getStopOrder()) {
             throw new InvalidRouteException("Origin station must come before destination station");
+        }
+        LocalDateTime departureTime = LocalDateTime.of(
+                trainSchedule.getJourneyDate(),
+                fromStop.getDepartureTime()
+        );
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        if (!now.isBefore(departureTime)) {
+            throw new IllegalStateException("Cannot book tickets for a train that has already departed");
         }
 
         Set<Long> bookedSeatIds = passengerRepository.findBookedSeatIds(
@@ -109,6 +126,7 @@ public class BookingService {
         booking.setToStopOrder(toStop.getStopOrder());
         booking.setStatus(BookingStatus.CONFIRMED);
         booking.setTotalFare(totalFare);
+        booking.setBookedAt(LocalDateTime.now(clock));
         booking.setPnr(pnr);
 
         for (int i = 0; i < request.passengers().size(); i++) {
@@ -153,12 +171,15 @@ public class BookingService {
     }
 
     @Transactional
-    public BookingResponse getBookingByPnr(String pnr){
+    public BookingResponse getBookingByPnr(String pnr,Long userId){
         Booking booking=bookingRepository.findByPnr(pnr)
                 .orElseThrow(()->new ResourceNotFoundException("Booking not found with PNR: " + pnr));
+        if (!booking.getUser().getId().equals(userId)) {
+            throw new AccessDeniedException("You are not authorized to view this booking");
+        }
         return mapToBookingResponse(booking);
     }
-    private String generatePnr() {
+    String generatePnr() {
         long number = ThreadLocalRandom.current().nextLong(1_000_000_000L, 10_000_000_000L);
         return String.valueOf(number);
     }
@@ -170,23 +191,65 @@ public class BookingService {
             default -> throw new IllegalArgumentException("Invalid coach type: " + coachType);
         };
     }
-
     @Transactional
-    public BookingResponse cancelBooking(String pnr, Long userId){
-        Booking booking=bookingRepository.findByPnr(pnr)
-                .orElseThrow(()->new ResourceNotFoundException("Booking not found with PNR: " + pnr));
+    public BookingResponse cancelBooking(String pnr, Long userId) {
+        Booking booking = bookingRepository.findByPnr(pnr)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking not found with PNR: " + pnr));
 
-        if(!booking.getUser().getId().equals(userId)){
+        if (!booking.getUser().getId().equals(userId)) {
             throw new AccessDeniedException("You are not authorized to cancel this booking");
         }
 
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             throw new IllegalStateException("Booking is already cancelled");
         }
+
+        TrainSchedule schedule = booking.getTrainSchedule();
+        LocalDateTime now = LocalDateTime.now(clock);
+
+        BigDecimal refundAmount;
+        if (schedule.getStatus() == ScheduleStatus.CANCELLED) {
+            refundAmount = booking.getTotalFare().setScale(2, RoundingMode.HALF_UP);
+        } else {
+            TrainStop fromStop = trainStopRepository
+                    .findByTrainIdAndStopOrder(schedule.getTrain().getId(), booking.getFromStopOrder())
+                    .orElseThrow(() -> new ResourceNotFoundException("Boarding stop not found for this booking"));
+
+            LocalDateTime departureTime = LocalDateTime.of(
+                    schedule.getJourneyDate(),
+                    fromStop.getDepartureTime()
+            );
+
+            if (!now.isBefore(departureTime)) {
+                throw new IllegalStateException("Cannot cancel booking after train departure");
+            }
+
+            refundAmount = calculateRefund(booking.getTotalFare(), departureTime, now);
+        }
+
         booking.setStatus(BookingStatus.CANCELLED);
+        booking.setCancelledAt(now);
+        booking.setRefundAmount(refundAmount);
         Booking savedBooking = bookingRepository.save(booking);
 
         return mapToBookingResponse(savedBooking);
+    }
+
+    BigDecimal calculateRefund(BigDecimal totalFare, LocalDateTime departureTime, LocalDateTime cancelledAt) {
+        long minutesBeforeDeparture = Duration.between(cancelledAt, departureTime).toMinutes();
+
+        BigDecimal refundPercentage;
+        if (minutesBeforeDeparture >= 48 * 60) {
+            refundPercentage = new BigDecimal("0.90");
+        } else if (minutesBeforeDeparture >= 12 * 60) {
+            refundPercentage = new BigDecimal("0.75");
+        } else if (minutesBeforeDeparture >= 4 * 60) {
+            refundPercentage = new BigDecimal("0.50");
+        } else {
+            return BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+        }
+
+        return totalFare.multiply(refundPercentage).setScale(2, RoundingMode.HALF_UP);
     }
 
     @Transactional

@@ -62,12 +62,12 @@ public class Booking {
     public Booking() {
     }
 
-    @PrePersist
-    protected void onCreate() {
-        if (bookedAt == null) {
-            bookedAt = LocalDateTime.now();
-        }
-    }
+//    @PrePersist
+//    protected void onCreate() {
+//        if (bookedAt == null) {
+//            bookedAt = LocalDateTime.now();
+//        }
+//    }
 
     public void addPassenger(Passenger passenger) {
         passengers.add(passenger);
