@@ -2,6 +2,8 @@ package com.bandwagon.railway_reservation_system.repository;
 
 import com.bandwagon.railway_reservation_system.entity.*;
 import com.bandwagon.railway_reservation_system.enums.BookingStatus;
+import com.bandwagon.railway_reservation_system.enums.CoachType;
+import com.bandwagon.railway_reservation_system.enums.Gender;
 import com.bandwagon.railway_reservation_system.enums.ScheduleStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,7 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
-
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,6 +30,8 @@ class SegmentAvailabilityRepositoryTest {
 
     @Autowired
     private PassengerRepository passengerRepository;
+    @Autowired
+    private BookingRepository bookingRepository;
 
     private TrainSchedule schedule;
     private Seat seat;
@@ -65,7 +69,7 @@ class SegmentAvailabilityRepositoryTest {
         Coach coach = new Coach();
         coach.setTrain(train);
         coach.setCoachNumber("C1");
-        coach.setCoachType("CC");
+        coach.setCoachType(CoachType.CC);
         em.persist(coach);
 
         seat = new Seat();
@@ -83,7 +87,7 @@ class SegmentAvailabilityRepositoryTest {
         em.flush();
     }
 
-    private void persistBooking(String pnr, int fromOrder, int toOrder, BookingStatus status) {
+    private Booking persistBooking(String pnr, int fromOrder, int toOrder, BookingStatus status) {
         Booking booking = new Booking();
         booking.setPnr(pnr);
         booking.setUser(user);
@@ -99,12 +103,13 @@ class SegmentAvailabilityRepositoryTest {
         Passenger passenger = new Passenger();
         passenger.setName("Passenger");
         passenger.setAge(25);
-        passenger.setGender("M");
+        passenger.setGender(Gender.MALE);
         passenger.setSeat(seat);
         booking.addPassenger(passenger);
 
         em.persist(booking);
         em.flush();
+        return booking;
     }
 
     @ParameterizedTest(name = "Booked {0}->{1}, requested {2}->{3} => available={4}")
@@ -151,5 +156,28 @@ class SegmentAvailabilityRepositoryTest {
                 schedule.getId(), BookingStatus.CONFIRMED, 1, 3);
 
         assertFalse(bookedSeatIds.contains(seat.getId()));
+    }
+
+    @Test
+    void shouldThrowOptimisticLockingFailureOnConcurrentUpdate() {
+        // 1. Save initial booking (version = 0)
+        Booking booking = persistBooking("1000000009", 1, 3, BookingStatus.CONFIRMED);
+        em.flush();
+        em.clear();
+
+        // 2. Load a copy and detach it (simulates Request B reading version = 0)
+        Booking staleBooking = bookingRepository.findById(booking.getId()).orElseThrow();
+        em.detach(staleBooking);
+
+        // 3. Request A loads and cancels it (DB version becomes 1)
+        Booking currentBooking = bookingRepository.findById(booking.getId()).orElseThrow();
+        currentBooking.setStatus(BookingStatus.CANCELLED);
+        bookingRepository.saveAndFlush(currentBooking);
+
+        // 4. Request B tries to save its stale version = 0 copy -> conflict
+        staleBooking.setStatus(BookingStatus.CANCELLED);
+        assertThrows(ObjectOptimisticLockingFailureException.class, () ->
+                bookingRepository.saveAndFlush(staleBooking)
+        );
     }
 }

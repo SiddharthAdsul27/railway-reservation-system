@@ -1,4 +1,4 @@
-package com.bandwagon.railway_reservation_system.exception;
+package com.bandwagon.railway_reservation_system.dto;
 
 import java.time.LocalDateTime;
 

@@ -5,6 +5,8 @@ import com.bandwagon.railway_reservation_system.dto.BookingResponse;
 import com.bandwagon.railway_reservation_system.dto.PassengerRequest;
 import com.bandwagon.railway_reservation_system.entity.*;
 import com.bandwagon.railway_reservation_system.enums.BookingStatus;
+import com.bandwagon.railway_reservation_system.enums.CoachType;
+import com.bandwagon.railway_reservation_system.enums.Gender;
 import com.bandwagon.railway_reservation_system.enums.ScheduleStatus;
 import com.bandwagon.railway_reservation_system.exception.InvalidRouteException;
 import com.bandwagon.railway_reservation_system.exception.ResourceNotFoundException;
@@ -106,7 +108,7 @@ class BookingServiceTest {
         return stop;
     }
 
-    private Seat createSeat(Long id, String coachNumber, String coachType, int seatNumber) {
+    private Seat createSeat(Long id, String coachNumber, CoachType coachType, int seatNumber) {
         Coach coach = new Coach();
         coach.setCoachNumber(coachNumber);
         coach.setCoachType(coachType);
@@ -137,14 +139,14 @@ class BookingServiceTest {
     @Test
     void shouldCreateBookingAssignDistinctSeatsAndCalculateFare() {
         List<PassengerRequest> passengers = List.of(
-                new PassengerRequest("Aarav", 24, "M"),
-                new PassengerRequest("Meera", 22, "F")
+                new PassengerRequest("Aarav", 24, Gender.MALE),
+                new PassengerRequest("Meera", 22, Gender.FEMALE)
         );
-        BookingRequest request = new BookingRequest("12124", futureDate, "pune", "csmt", "CC", passengers);
+        BookingRequest request = new BookingRequest("12124", futureDate, "pune", "csmt", CoachType.CC, passengers);
 
-        Seat bookedSeat = createSeat(1L, "C1", "CC", 1);
-        Seat freeSeat1 = createSeat(2L, "C1", "CC", 2);
-        Seat freeSeat2 = createSeat(3L, "C1", "CC", 3);
+        Seat bookedSeat = createSeat(1L, "C1", CoachType.CC, 1);
+        Seat freeSeat1 = createSeat(2L, "C1", CoachType.CC, 2);
+        Seat freeSeat2 = createSeat(3L, "C1", CoachType.CC, 3);
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", futureDate))
                 .thenReturn(Optional.of(schedule));
@@ -152,7 +154,7 @@ class BookingServiceTest {
         when(trainStopRepository.findByTrainIdOrderByStopOrderAsc(10L)).thenReturn(routeStops);
         when(passengerRepository.findBookedSeatIds(100L, BookingStatus.CONFIRMED, 1, 4))
                 .thenReturn(Set.of(1L));
-        when(seatRepository.findByCoachTrainIdAndCoachCoachType(10L, "CC"))
+        when(seatRepository.findByCoachTrainIdAndCoachCoachType(10L, CoachType.CC))
                 .thenReturn(List.of(bookedSeat, freeSeat1, freeSeat2));
         when(bookingRepository.existsByPnr(anyString())).thenReturn(false);
         when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
@@ -184,16 +186,17 @@ class BookingServiceTest {
             "2S, PUNE, KYN, 3, 720"
     })
     void shouldCalculateFareForCoachDistanceAndPassengerCount(
-            String coachType, String from, String to, int paxCount, int expectedFare) {
+            String coachCode, String from, String to, int paxCount, int expectedFare) {
 
+        CoachType coachType = CoachType.fromCode(coachCode);
         List<PassengerRequest> passengers = IntStream.range(0, paxCount)
-                .mapToObj(i -> new PassengerRequest("Pax" + i, 25, "M"))
+                .mapToObj(i -> new PassengerRequest("Pax" + i, 25, Gender.MALE))
                 .toList();
         List<Seat> seats = IntStream.range(0, paxCount)
                 .mapToObj(i -> createSeat((long) (i + 1), "C1", coachType, i + 1))
                 .toList();
 
-        BookingRequest request = new BookingRequest("12124", futureDate, from, to, coachType, passengers);
+        BookingRequest request = new BookingRequest("12124", futureDate, from, to,coachType, passengers);
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", futureDate))
                 .thenReturn(Optional.of(schedule));
@@ -213,12 +216,12 @@ class BookingServiceTest {
     @Test
     void shouldRejectWhenNotEnoughSeatsAvailable() {
         List<PassengerRequest> passengers = List.of(
-                new PassengerRequest("Aarav", 24, "M"),
-                new PassengerRequest("Meera", 22, "F")
+                new PassengerRequest("Aarav", 24, Gender.MALE),
+                new PassengerRequest("Meera", 22, Gender.FEMALE)
         );
-        BookingRequest request = new BookingRequest("12124", futureDate, "PUNE", "CSMT", "CC", passengers);
+        BookingRequest request = new BookingRequest("12124", futureDate, "PUNE", "CSMT", CoachType.CC, passengers);
 
-        Seat onlySeat = createSeat(1L, "C1", "CC", 1);
+        Seat onlySeat = createSeat(1L, "C1", CoachType.CC, 1);
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", futureDate))
                 .thenReturn(Optional.of(schedule));
@@ -226,7 +229,7 @@ class BookingServiceTest {
         when(trainStopRepository.findByTrainIdOrderByStopOrderAsc(10L)).thenReturn(routeStops);
         when(passengerRepository.findBookedSeatIds(100L, BookingStatus.CONFIRMED, 1, 4))
                 .thenReturn(Set.of());
-        when(seatRepository.findByCoachTrainIdAndCoachCoachType(10L, "CC"))
+        when(seatRepository.findByCoachTrainIdAndCoachCoachType(10L, CoachType.CC))
                 .thenReturn(List.of(onlySeat));
 
         assertThrows(SeatUnavailableException.class, () -> bookingService.createBooking(request, 1L));
@@ -235,7 +238,7 @@ class BookingServiceTest {
 
     @Test
     void shouldRejectWhenTrainScheduleNotFound() {
-        BookingRequest request = new BookingRequest("99999", futureDate, "PUNE", "CSMT", "CC", List.of());
+        BookingRequest request = new BookingRequest("99999", futureDate, "PUNE", "CSMT", CoachType.CC, List.of());
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("99999", futureDate))
                 .thenReturn(Optional.empty());
@@ -251,7 +254,7 @@ class BookingServiceTest {
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", futureDate))
                 .thenReturn(Optional.of(schedule));
 
-        BookingRequest request = new BookingRequest("12124", futureDate, "PUNE", "CSMT", "CC", List.of());
+        BookingRequest request = new BookingRequest("12124", futureDate, "PUNE", "CSMT", CoachType.CC, List.of());
 
         IllegalStateException ex = assertThrows(IllegalStateException.class,
                 () -> bookingService.createBooking(request, 1L));
@@ -266,8 +269,8 @@ class BookingServiceTest {
         schedule.setJourneyDate(pastDate);
         routeStops.get(0).setDepartureTime(LocalTime.of(10, 0));
 
-        List<PassengerRequest> passengers = List.of(new PassengerRequest("Aarav", 24, "M"));
-        BookingRequest request = new BookingRequest("12124", pastDate, "PUNE", "CSMT", "CC", passengers);
+        List<PassengerRequest> passengers = List.of(new PassengerRequest("Aarav", 24, Gender.MALE));
+        BookingRequest request = new BookingRequest("12124", pastDate, "PUNE", "CSMT", CoachType.CC, passengers);
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", pastDate))
                 .thenReturn(Optional.of(schedule));
@@ -283,7 +286,7 @@ class BookingServiceTest {
 
     @Test
     void shouldRejectWhenStationNotOnTrainRoute() {
-        BookingRequest request = new BookingRequest("12124", futureDate, "NDLS", "CSMT", "CC", List.of());
+        BookingRequest request = new BookingRequest("12124", futureDate, "NDLS", "CSMT", CoachType.CC, List.of());
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", futureDate))
                 .thenReturn(Optional.of(schedule));
@@ -301,7 +304,7 @@ class BookingServiceTest {
             "KYN, LNL"     // reverse intermediate segment
     })
     void shouldRejectInvalidStationOrder(String fromCode, String toCode) {
-        BookingRequest request = new BookingRequest("12124", futureDate, fromCode, toCode, "CC", List.of());
+        BookingRequest request = new BookingRequest("12124", futureDate, fromCode, toCode, CoachType.CC, List.of());
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", futureDate))
                 .thenReturn(Optional.of(schedule));
@@ -317,14 +320,14 @@ class BookingServiceTest {
 
     @Test
     void shouldFailValidationWhenPassengerListIsEmptyOrExceedsMax() {
-        BookingRequest emptyPax = new BookingRequest("12124", futureDate, "PUNE", "CSMT", "CC", List.of());
+        BookingRequest emptyPax = new BookingRequest("12124", futureDate, "PUNE", "CSMT", CoachType.CC, List.of());
         Set<ConstraintViolation<BookingRequest>> emptyViolations = validator.validate(emptyPax);
         assertFalse(emptyViolations.isEmpty());
 
         List<PassengerRequest> sevenPax = IntStream.range(0, 7)
-                .mapToObj(i -> new PassengerRequest("Pax" + i, 25, "M"))
+                .mapToObj(i -> new PassengerRequest("Pax" + i, 25, Gender.MALE))
                 .toList();
-        BookingRequest tooManyPax = new BookingRequest("12124", futureDate, "PUNE", "CSMT", "CC", sevenPax);
+        BookingRequest tooManyPax = new BookingRequest("12124", futureDate, "PUNE", "CSMT", CoachType.CC, sevenPax);
         Set<ConstraintViolation<BookingRequest>> maxViolations = validator.validate(tooManyPax);
         assertFalse(maxViolations.isEmpty());
     }
@@ -538,8 +541,8 @@ class BookingServiceTest {
         TrainStop boardingStop = routeStops.get(0);
         boardingStop.setDepartureTime(LocalTime.now(clock).minusMinutes(15));
 
-        List<PassengerRequest> passengers = List.of(new PassengerRequest("Aarav", 24, "M"));
-        BookingRequest request = new BookingRequest("12124", today, "PUNE", "CSMT", "CC", passengers);
+        List<PassengerRequest> passengers = List.of(new PassengerRequest("Aarav", 24, Gender.MALE));
+        BookingRequest request = new BookingRequest("12124", today, "PUNE", "CSMT", CoachType.CC, passengers);
 
         when(trainScheduleRepository.findByTrainNumberAndJourneyDateWithLock("12124", today))
                 .thenReturn(Optional.of(schedule));

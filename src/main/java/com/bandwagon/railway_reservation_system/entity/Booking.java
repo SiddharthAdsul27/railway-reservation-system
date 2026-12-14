@@ -59,6 +59,9 @@ public class Booking {
     @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<Passenger> passengers = new ArrayList<>();
 
+    @Version
+    private Long version;
+
     public Booking() {
     }
 

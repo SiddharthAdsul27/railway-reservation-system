@@ -18,7 +18,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Set;
@@ -107,7 +106,7 @@ public class BookingService {
         int segments = toStop.getStopOrder() - fromStop.getStopOrder();
 
 
-        BigDecimal ratePerSegment = getRatePerSegment(request.coachType());
+        BigDecimal ratePerSegment = request.coachType().getRatePerSegment();
         BigDecimal totalFare = ratePerSegment
                 .multiply(BigDecimal.valueOf(segments))
                 .multiply(BigDecimal.valueOf(request.passengers().size()));
@@ -152,7 +151,7 @@ public class BookingService {
                         p.getAge(),
                         p.getGender(),
                         p.getSeat().getCoach().getCoachNumber(),
-                        p.getSeat().getCoach().getCoachType(),
+                        p.getSeat().getCoach().getCoachType().getCode(),
                         String.valueOf(p.getSeat().getSeatNumber())
                 ))
                 .toList();
@@ -183,14 +182,7 @@ public class BookingService {
         long number = ThreadLocalRandom.current().nextLong(1_000_000_000L, 10_000_000_000L);
         return String.valueOf(number);
     }
-    private BigDecimal getRatePerSegment(String coachType) {
-        return switch (coachType.toUpperCase()) {
-            case "CC" -> BigDecimal.valueOf(50);
-            case "2S" -> BigDecimal.valueOf(120);
 
-            default -> throw new IllegalArgumentException("Invalid coach type: " + coachType);
-        };
-    }
     @Transactional
     public BookingResponse cancelBooking(String pnr, Long userId) {
         Booking booking = bookingRepository.findByPnr(pnr)

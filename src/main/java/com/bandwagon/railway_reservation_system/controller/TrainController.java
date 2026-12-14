@@ -1,5 +1,8 @@
 package com.bandwagon.railway_reservation_system.controller;
 
+import com.bandwagon.railway_reservation_system.dto.TrainResponse;
+import com.bandwagon.railway_reservation_system.dto.TrainScheduleResponse;
+import com.bandwagon.railway_reservation_system.dto.TrainStopResponse;
 import com.bandwagon.railway_reservation_system.entity.Train;
 import com.bandwagon.railway_reservation_system.entity.TrainSchedule;
 import com.bandwagon.railway_reservation_system.entity.TrainStop;
@@ -19,27 +22,27 @@ public class TrainController {
     }
 
     @GetMapping
-    public List<Train> getAllTrains() {
+    public List<TrainResponse> getAllTrains() {
         return trainService.getAllTrains();
     }
 
     @GetMapping(("/{number}"))
-    public Train getTrainByNumber(@PathVariable String number) {
+    public TrainResponse getTrainByNumber(@PathVariable String number) {
         return trainService.getTrainByNumber(number);
     }
 
     @GetMapping("/{number}/stops")
-    public List<TrainStop> getTrainStops(@PathVariable String number) {
+    public List<TrainStopResponse> getTrainStops(@PathVariable String number) {
         return trainService.getTrainStops(number);
     }
 
     @GetMapping("/{number}/schedule")
-    public TrainSchedule getTrainByNumberAndJourneyDate(@PathVariable String number, @RequestParam LocalDate journeyDate) {
+    public TrainScheduleResponse getTrainByNumberAndJourneyDate(@PathVariable String number, @RequestParam LocalDate journeyDate) {
         return trainService.getTrainByNumberAndJourneyDate(number, journeyDate);
     }
 
     @GetMapping("/search")
-    public List<Train> searchTrains(@RequestParam String from, @RequestParam String to, @RequestParam LocalDate journeyDate) {
+    public List<TrainResponse> searchTrains(@RequestParam String from, @RequestParam String to, @RequestParam LocalDate journeyDate) {
         return trainService.searchTrains(from, to, journeyDate);
     }
 }
