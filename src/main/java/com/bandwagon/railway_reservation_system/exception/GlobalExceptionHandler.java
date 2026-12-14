@@ -1,5 +1,6 @@
 package com.bandwagon.railway_reservation_system.exception;
 
+import com.bandwagon.railway_reservation_system.dto.ErrorResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -108,11 +109,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return buildResponse(HttpStatus.CONFLICT, "Request conflicts with existing data");
     }
 
-    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
-    public ResponseEntity<ErrorResponse> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
-        log.warn("Optimistic locking conflict", ex);
-        return buildResponse(HttpStatus.CONFLICT, "Booking was modified concurrently; please retry");
-    }
+    
 
     @ExceptionHandler({
             SeatUnavailableException.class,
@@ -127,5 +124,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
         log.error("Unhandled exception", ex);
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
+    }
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ErrorResponse> handleObjectOptimisticLockingFailure(ObjectOptimisticLockingFailureException ex) {
+        log.warn("Optimistic locking failure", ex);
+        return buildResponse(HttpStatus.CONFLICT, "Booking was modified concurrently. Please refresh and try again.");
     }
 }

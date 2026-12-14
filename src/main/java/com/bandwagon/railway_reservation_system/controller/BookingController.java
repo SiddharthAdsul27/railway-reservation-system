@@ -5,6 +5,7 @@ import com.bandwagon.railway_reservation_system.dto.BookingResponse;
 import com.bandwagon.railway_reservation_system.entity.User;
 import com.bandwagon.railway_reservation_system.service.BookingService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,6 +21,7 @@ public class BookingController {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     public BookingResponse createBooking(@Valid @RequestBody BookingRequest request,
                                          @AuthenticationPrincipal User user){
 

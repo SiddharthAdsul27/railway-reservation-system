@@ -1,5 +1,6 @@
 package com.bandwagon.railway_reservation_system.entity;
 
+import com.bandwagon.railway_reservation_system.enums.CoachType;
 import jakarta.persistence.*;
 
 @Entity
@@ -18,9 +19,17 @@ public class Coach {
     private String coachNumber;
 
     @Column(nullable = false, length = 20)
-    private String coachType;
+    private CoachType coachType;
 
     public Coach() {
+    }
+
+    public CoachType getCoachType() {
+        return coachType;
+    }
+
+    public void setCoachType(CoachType coachType) {
+        this.coachType = coachType;
     }
 
     public String getCoachNumber() {
@@ -31,13 +40,7 @@ public class Coach {
         this.coachNumber = coachNumber;
     }
 
-    public String getCoachType() {
-        return coachType;
-    }
 
-    public void setCoachType(String coachType) {
-        this.coachType = coachType;
-    }
 
     public Long getId() {
         return id;

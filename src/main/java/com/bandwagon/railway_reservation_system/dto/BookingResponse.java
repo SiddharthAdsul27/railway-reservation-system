@@ -1,6 +1,7 @@
 package com.bandwagon.railway_reservation_system.dto;
 
 import com.bandwagon.railway_reservation_system.enums.BookingStatus;
+import com.bandwagon.railway_reservation_system.enums.Gender;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -20,7 +21,7 @@ public record BookingResponse(
     public record PassengerSeatResponse(
             String name,
             Integer age,
-            String gender,
+            Gender gender,
             String coachNumber,
             String coachType,
             String seatNumber

@@ -1,5 +1,6 @@
 package com.bandwagon.railway_reservation_system.entity;
 
+import com.bandwagon.railway_reservation_system.enums.Gender;
 import jakarta.persistence.*;
 
 @Entity
@@ -25,7 +26,7 @@ public class Passenger {
     private Integer age;
 
     @Column(nullable = false, length = 10)
-    private String gender;
+    private Gender gender;
 
     public Passenger() {
     }
@@ -70,11 +71,11 @@ public class Passenger {
         this.age = age;
     }
 
-    public String getGender() {
+    public Gender getGender() {
         return gender;
     }
 
-    public void setGender(String gender) {
+    public void setGender(Gender gender) {
         this.gender = gender;
     }
 }
