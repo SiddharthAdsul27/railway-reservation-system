@@ -1,5 +1,6 @@
 package com.bandwagon.railway_reservation_system.repository;
 
+import com.bandwagon.railway_reservation_system.TestcontainersConfiguration;
 import com.bandwagon.railway_reservation_system.entity.*;
 import com.bandwagon.railway_reservation_system.enums.BookingStatus;
 import com.bandwagon.railway_reservation_system.enums.CoachType;
@@ -13,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
+import org.springframework.context.annotation.Import;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -23,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@Import(TestcontainersConfiguration.class)
 class SegmentAvailabilityRepositoryTest {
 
     @Autowired
